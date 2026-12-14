@@ -22,8 +22,6 @@ desktop.ini
 .idea/
 .vscode/
 
-# Data and results (not published)
-data/raw/*
-!data/raw/.gitkeep
+# Results of notebook runs (reproducible; not committed)
 results/*
 !results/.gitkeep

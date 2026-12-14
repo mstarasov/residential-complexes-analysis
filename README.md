@@ -1,7 +1,6 @@
-# Анализ рейтинга жилых комплексов (ЕРЗ): сегментация рынка новостроек
+**🇷🇺 Русский** | [🇬🇧 English](README.en.md)
 
-> **English summary.** Exploratory analysis and market segmentation of a residential-complex rating (3,979 complexes × 373 columns, 221 analysis regions) prepared for a property developer. Pipeline: data cleaning → standardization → PCA → K-Means (elbow + silhouette) → correlation analysis of sub-parameters with the overall complex score, by housing class → segmentation of regions into 5 market types with score ranges per class.
-> Stack: Python, pandas, scikit-learn, matplotlib/seaborn/plotly. The dataset is proprietary and is **not** included.
+# Анализ рейтинга жилых комплексов (ЕРЗ): сегментация рынка новостроек
 
 ## Бизнес-задача
 
@@ -16,7 +15,7 @@
 - Выгрузка рейтинга ЕРЗ: **3 979 ЖК × 373 столбца**; для анализа используются **221 регион** (647 населённых пунктов, 82 региона РФ).
 - Целевой показатель — **«Оценка ЖК»**: среднее 27,3, медиана 25,35, стандартное отклонение 11,4, минимум 2,4, максимум 88,4.
 - Классы жилья: комфорт — 2 382 ЖК, эконом — 887, бизнес — 530, элитный — 180.
-- Данные принадлежат заказчику и **не публикуются**. Описание структуры и инструкция, куда положить файл, — в [`data/README.md`](data/README.md).
+- Данные включены в репозиторий: [`data/raw/erz_rating.xlsx`](data/raw/erz_rating.xlsx) (≈ 5,9 МБ). Источник — публичный рейтинг ЕРЗ (ЕРЗ.РФ), выгрузка собрана для проекта. Из файла удалены метаданные автора и локальные пути. Описание структуры — в [`data/README.md`](data/README.md).
 
 ## Стек
 
@@ -26,12 +25,13 @@ Python 3.13 · pandas · NumPy · scikit-learn · SciPy · matplotlib · seaborn
 
 ```text
 .
-├── README.md
+├── README.md                # русская версия
+├── README.en.md             # английская версия
 ├── requirements.txt
 ├── .gitignore
 ├── data/
 │   ├── README.md            # источник, схема данных, как подключить файл
-│   └── raw/                 # сюда кладётся erz_rating.xlsx (в git не попадает)
+│   └── raw/erz_rating.xlsx  # выгрузка рейтинга ЕРЗ (3 979 × 373)
 ├── notebooks/
 │   ├── 01_eda_and_clustering.ipynb     # EDA, PCA, K-Means, корреляции
 │   ├── 02_market_segmentation.ipynb    # 5 типов рынка и диапазоны оценок по классам
@@ -87,8 +87,6 @@ Python 3.13 · pandas · NumPy · scikit-learn · SciPy · matplotlib · seaborn
 
 ## Как воспроизвести
 
-> Данные в репозитории нет — нужна своя выгрузка рейтинга в формате, описанном в [`data/README.md`](data/README.md).
-
 ```bash
 git clone <URL-репозитория>
 cd <папка-репозитория>
@@ -98,12 +96,12 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install jupyterlab             # если нужен интерфейс Jupyter (или откройте блокноты в VS Code)
 
-# положите выгрузку в data/raw/erz_rating.xlsx
-# либо: export REALTY_DATA_FILE=/путь/к/файлу.xlsx
+# данные уже лежат в data/raw/erz_rating.xlsx
+# чтобы использовать другой файл: export REALTY_DATA_FILE=/путь/к/файлу.xlsx
 jupyter lab
 ```
 
-Запускайте блокноты **по порядку** (каждый — «Run All»): `notebooks/01_eda_and_clustering.ipynb` → `02_market_segmentation.ipynb` → `03_score_ranges_tables.ipynb`. Результаты (Excel-таблицы и интерактивные HTML-графики Plotly) появятся в `results/`. Блокнот 03 данные не читает: диапазоны оценок в нём введены вручную по результатам блокнота 02.
+Запускайте блокноты **по порядку** (каждый — «Run All»): `notebooks/01_eda_and_clustering.ipynb` → `02_market_segmentation.ipynb` → `03_score_ranges_tables.ipynb`. Результаты (Excel-таблицы и интерактивные HTML-графики Plotly) появятся в `results/` (эта папка не коммитится). Блокнот 03 данные не читает: диапазоны оценок в нём введены вручную по результатам блокнота 02.
 
 Проверено на Python 3.13 с версиями библиотек из `requirements.txt`. В блокнотах сохранены статические графики; интерактивные Plotly-виджеты пересоздаются при запуске.
 
