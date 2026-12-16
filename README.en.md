@@ -18,7 +18,7 @@ A property developer commissioned an analysis of the residential real-estate mar
 - ERZ rating export: **3,979 complexes × 373 columns**; **221 regions** are used for the analysis (647 localities, 82 Russian regions).
 - Target variable — **"Оценка ЖК" (complex score)**: mean 27.3, median 25.35, standard deviation 11.4, min 2.4, max 88.4.
 - Housing classes: comfort — 2,382 complexes, economy — 887, business — 530, elite — 180.
-- The dataset is included: [`data/raw/erz_rating.xlsx`](data/raw/erz_rating.xlsx) (≈ 5.9 MB). Source: the public ERZ rating (ЕРЗ.РФ); the export was compiled for the project. Author metadata and local paths have been removed from the file. Schema description: [`data/README.md`](data/README.md) (in Russian).
+- The dataset is included: [`data/raw/erz_rating.xlsx`](data/raw/erz_rating.xlsx) (≈ 5.9 MB). Source: the public residential-complex rating [ERZ.RF](https://erzrf.ru/) (ЕРЗ.РФ, Единый ресурс застройщиков); the export was compiled for the project from the public rating. Author metadata and local paths have been removed from the file. Schema description: [`data/README.md`](data/README.md) (in Russian).
 - Column names, class names and notebook text are in Russian, as in the source data.
 
 ## Stack
@@ -46,11 +46,74 @@ Python 3.13 · pandas · NumPy · scikit-learn · SciPy · matplotlib · seaborn
 
 ## Methodology
 
-1. **Data preparation.** Initial inspection, replacing the `#NA` marker with missing values, filling missing values with 0, checking duplicates and outliers.
-2. **Standardization and PCA.** Standardizing the parameters; principal component analysis on region-level aggregated scores.
-3. **K-Means clustering.** The number of clusters is chosen with the elbow method and the silhouette score; several set-ups are compared (by product level, by parameters, by PCA, by PC1/PC2 quadrants, by housing class).
-4. **Parameter influence analysis.** Correlations of sub-parameters with the overall "Оценка ЖК", overall and separately by class.
-5. **Market segmentation.** Regions are split into **5 market types** using **18 main parameters** (PCA + K-Means); within each type, score ranges ("low" … "high") are computed for the economy / comfort / business classes.
+The description below follows what the notebooks actually do: method parameters are taken from their code, numbers from cell outputs.
+
+### 1. Data preparation (notebooks 01 and 02)
+- **Initial inspection.** The export (3,979 × 373) is loaded; the first rows, column types and missing-value counts are displayed.
+- **Missing values.** The text marker `#NA` is replaced with a missing value. In notebook 01, missing values in "Размер города" (city size) are filled with "малые до 250" (most cities with missing values fit this category), and missing values in the numeric parameter scores ("Клиентский сервис", "Инженерные системы", "Параметры застройки", "Инфраструктура для автомобилистов", "Потребительские особенности дома и квартир", "Лифты") are filled with 0: missing data is treated as a zero score. In the current version of the export these columns have no missing values, so this step changes nothing. The remaining missing values are only in columns not used for clustering ("Улица" — 428, "Жилая площадь, м2" — 8, "Количество квартир, шт." and the two construction dates — 2,617 each).
+- **Duplicates.** Full duplicate rows and duplicates by "ID ЖК" are checked; none are found.
+- **Outliers.** Outliers are assessed visually from the histogram of "Оценка ЖК" (with a density estimate). The distribution is close to normal with a right tail; values above 70 are rare but, since complexes belong to different classes, they are not treated as outliers and no rows are removed. No formal criterion (IQR, z-score) was applied. In notebook 02 one complex from the "Боброво" region (row 3076) is additionally removed.
+- **Encoding.** Categorical features are not encoded separately: the analysis uses the numeric parameter scores and their numeric counterparts ("Размер города, числ.", "Масштаб проекта, числ."). Text sub-parameter columns are used only for labels.
+
+### 2. Feature selection and aggregation by region
+- The unit of analysis is **"Регион для анализа"** (221 regions): complex values are averaged per region (`groupby(...).mean()`).
+- **Notebook 01:** clustering by product level uses the region's mean "Оценка ЖК". Clustering by parameters and PCA use **22 parameters**: the 18 main rating parameters plus "Размер города, числ.", "Жилая площадь, м2", "Масштаб проекта, числ." and "HHI". The same computations are repeated separately for the economy, comfort and business classes.
+- **Notebook 02:** segmentation uses the **18 main rating parameters** (without the four additional region/project characteristics).
+- Why aggregation: the client's task is to group cities (regions), not individual complexes.
+
+### 3. Standardization
+Before PCA and K-Means, features are standardized with `StandardScaler` (mean subtracted, divided by the standard deviation). This is needed because parameters have different scales, while K-Means and PCA rely on distances and variances. "Оценка ЖК" is also standardized before clustering by product level.
+
+### 4. PCA (principal component analysis)
+- **Notebook 01.** PCA (`random_state=42`) is applied to the 22 standardized regional parameters. PC1 explains **22.4 %** of variance, PC2 — **11.1 %** (about 33 % together); each of the remaining components explains less than 10 %. The code also computes how many components are needed for 75 % of cumulative variance (10 components, 75.6 %), but only the **first two** components are kept for clustering.
+- **Interpretation of loadings (all classes).** Largest positive PC1 loadings: "Входные группы, подъезды, МОП" (0.346), "Дворовое пространство" (0.338), "Среда для маломобильных граждан" (0.325), "Безопасность" (0.303) — PC1 reflects the overall quality of the residential complex. For PC2, the largest loadings in absolute value are "Жилая площадь, м2" (0.416), "Масштаб проекта, числ." (0.415) and "Параметры застройки" (0.392), all positive, and "Инфраструктура для массового отдыха" (−0.383) and "Транспортная доступность" (−0.246), negative — PC2 contrasts project scale with the surrounding environment.
+- **Relation to the score.** Correlation of PC1 with the region's mean "Оценка ЖК" is **0.797**, of PC2 — **−0.282**.
+- **Notebook 02.** PCA on 18 parameters: PC1 explains **23.09 %** of variance, PC2 — 10.8 %; PC1 and PC2 are used for clustering. Why PCA: it reduces dimensionality and noise of correlated parameters and gives a plane convenient for viewing segments.
+
+### 5. K-Means
+- **Parameters.** All runs use `random_state=42`; `n_init` = 100 (search over k and clustering by parameters), 150 (clustering by product level, by PCA and by class), 500 (market segmentation in notebook 02), 300 (score ranges within segments). Centroid initialization is the scikit-learn default (`k-means++`).
+- **Choosing k.** For each variant, elbow (inertia) and silhouette plots are drawn: in notebook 01 for k from 2 to 10, in notebook 02 for k from 3 to 6. The final k is set in the code: 5 — by product level, by parameters, by housing class and for market segments; 4 — by PCA (all classes, economy, comfort) and in the MDS check; 5 — by PCA for the business class.
+- **Cluster labels.** For one-dimensional clusterings (by "Оценка ЖК"), cluster numbers are replaced with levels in ascending order of the cluster center: "низкий", "ниже среднего", "средний", "выше среднего", "высокий" (low … high).
+- **Quadrants.** Regions are also split into 4 quadrants by the signs of PC1 and PC2 (boundaries at zero).
+- **MDS.** For the economy class, clustering after dimensionality reduction with MDS (4 clusters) was additionally checked.
+- Why K-Means: a simple, interpretable method that yields compact groups and is easy to compare across set-ups.
+
+### 6. Silhouette score as the quality metric
+The silhouette of an object shows how much closer it is to its own cluster than to the nearest neighboring cluster; it ranges from −1 to 1, and values closer to 1 mean better separated clusters. The mean over all objects is used to compare variants:
+
+| Set-up (notebook 01 unless stated otherwise) | Silhouette |
+|---|---:|
+| By product level (mean "Оценка ЖК") | 0.535 |
+| 22 parameters without PCA | 0.086 |
+| PCA (2 components) + K-Means | 0.356 |
+| PC1/PC2 quadrants | 0.220 |
+| By housing class | 0.524 |
+| PCA + K-Means, economy / comfort / business class | 0.277 / 0.317 / 0.333 |
+| MDS + K-Means, economy class | 0.298 |
+| Market segmentation, 5 segments (notebook 02) | 0.340 |
+
+In notebook 02 the silhouette for k from 3 to 6 is 0.309 / 0.329 / **0.340** / 0.331 — the maximum is at 5 clusters.
+
+### 7. Correlation analysis
+- **Pearson correlation** is used (`scipy.stats.pearsonr` and `DataFrame.corr`), together with p-values.
+- Sub-parameters are linked to the score columns "Оценка", "Оценка.N": the score column is located right after the sub-parameter column. The correlation of the sub-parameter score with "Оценка ЖК" is computed over all complexes and sorted by absolute correlation (top 10).
+- Correlations are also computed **by housing class** (top 5 sub-parameters per class).
+- Correlations of sub-parameters with the overall score of their main parameter are computed as well (top 5, interactive charts).
+- Why Pearson: the scores are numeric and a simple measure of linear association is needed. Correlation does not imply causation.
+
+### 8. Market segmentation and score ranges (notebooks 02 and 03)
+- Regions are split into **5 market segments** by K-Means on PC1 and PC2 (18 parameters).
+- Each complex is assigned the segment of its region. Within each "segment × class" pair (economy, comfort, business classes) "Оценка ЖК" is standardized and complexes are split by K-Means into product-level ranges; the number of ranges (1 to 5) is set in the code separately for each pair, and labels are renamed in ascending order of cluster centers.
+- **Notebook 03** produces the final table: the range boundaries (minimum and maximum "Оценка ЖК" for the levels "Низкий" … "Высокий") are entered there manually from the results of notebook 02. The table contains segments 0–3 and the economy, comfort and business classes.
+
+### 9. Limitations
+- **Zeros for missing values.** Filling with zero conflates "no data" and "low score"; in the current export the filled columns have no missing values, but the rule matters when other exports are used.
+- **Outliers** were assessed only visually, without a formal criterion.
+- **K-Means** is sensitive to the choice of k, feature scaling and (in general) initialization; `random_state=42` and a large `n_init` are fixed, but stability under other initial conditions was not checked. The method assumes convex clusters of similar size.
+- **Low silhouette on raw parameters** (0.086 on 22 parameters) means the groups are barely separated in the original space; PCA improves separation (0.356), but the first two components explain only about a third of the variance, so some information is lost.
+- **Aggregation by region** hides differences between complexes within a region; averages for regions with few complexes are less stable.
+- **Correlations** show association, not influence; sub-parameters are correlated with each other, and sub-parameter scores feed into the overall "Оценка ЖК", so high correlations partly reflect the design of the rating itself.
+- **Ranges in notebook 03** are entered manually, are not computed automatically and do not include segment 4.
 
 ## Key findings
 
