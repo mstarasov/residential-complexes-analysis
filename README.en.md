@@ -50,7 +50,7 @@ The description below follows what the notebooks actually do: method parameters 
 
 ### 1. Data preparation (notebooks 01 and 02)
 - **Initial inspection.** The export (3,979 × 373) is loaded; the first rows, column types and missing-value counts are displayed.
-- **Missing values.** The text marker `#NA` is replaced with a missing value. In notebook 01, missing values in "Размер города" (city size) are filled with "малые до 250" (most cities with missing values fit this category), and missing values in the numeric parameter scores ("Клиентский сервис", "Инженерные системы", "Параметры застройки", "Инфраструктура для автомобилистов", "Потребительские особенности дома и квартир", "Лифты") are filled with 0: missing data is treated as a zero score. In the current version of the export these columns have no missing values, so this step changes nothing. The remaining missing values are only in columns not used for clustering ("Улица" — 428, "Жилая площадь, м2" — 8, "Количество квартир, шт." and the two construction dates — 2,617 each).
+- **Missing values.** The text marker `#NA` is replaced with a missing value. In notebook 01, missing values in "Размер города" (city size) are filled with "малые до 250" (most cities with missing values fit this category), while missing values in the numeric parameter scores ("Клиентский сервис", "Инженерные системы", "Параметры застройки", "Инфраструктура для автомобилистов", "Потребительские особенности дома и квартир", "Лифты") are not filled: they stay NaN, and the mean skips them when aggregating by region. Zero would mean a low score rather than missing data. The fill of "Размер города" is kept: it is a text column and is not used in clustering (the numeric "Размер города, числ." is used there). In the current export these columns have no missing values, so results are unchanged; before standardization and PCA an assertion checks that the aggregated data contains no missing values. The remaining missing values are only in columns not used for clustering ("Улица" — 428, "Жилая площадь, м2" — 8, "Количество квартир, шт." and the two construction dates — 2,617 each).
 - **Duplicates.** Full duplicate rows and duplicates by "ID ЖК" are checked; none are found.
 - **Outliers.** Outliers are assessed visually from the histogram of "Оценка ЖК" (with a density estimate). The distribution is close to normal with a right tail; values above 70 are rare but, since complexes belong to different classes, they are not treated as outliers and no rows are removed. No formal criterion (IQR, z-score) was applied. In notebook 02 one complex from the "Боброво" region (row 3076) is additionally removed.
 - **Encoding.** Categorical features are not encoded separately: the analysis uses the numeric parameter scores and their numeric counterparts ("Размер города, числ.", "Масштаб проекта, числ."). Text sub-parameter columns are used only for labels.
@@ -100,20 +100,21 @@ In notebook 02 the silhouette for k from 3 to 6 is 0.309 / 0.329 / **0.340** / 0
 - Correlations are also computed **by housing class** (top 5 sub-parameters per class).
 - Correlations of sub-parameters with the overall score of their main parameter are computed as well (top 5, interactive charts).
 - Why Pearson: the scores are numeric and a simple measure of linear association is needed. Correlation does not imply causation.
+- Caveat: sub-parameter scores are components of the overall "Оценка ЖК", so part of the correlation reflects how the rating itself is built rather than an independent effect of the sub-parameter.
 
 ### 8. Market segmentation and score ranges (notebooks 02 and 03)
 - Regions are split into **5 market segments** by K-Means on PC1 and PC2 (18 parameters).
 - Each complex is assigned the segment of its region. Within each "segment × class" pair (economy, comfort, business classes) "Оценка ЖК" is standardized and complexes are split by K-Means into product-level ranges; the number of ranges (1 to 5) is set in the code separately for each pair, and labels are renamed in ascending order of cluster centers.
-- **Notebook 03** produces the final table: the range boundaries (minimum and maximum "Оценка ЖК" for the levels "Низкий" … "Высокий") are entered there manually from the results of notebook 02. The table contains segments 0–3 and the economy, comfort and business classes.
+- **Notebook 03** produces the final table: the range boundaries (minimum and maximum "Оценка ЖК" for the levels "Низкий" … "Высокий") were set there manually (expert adjustment) based on the K-Means clusters from notebook 02. The table contains segments 0–3 and the economy, comfort and business classes; segment 4 is absent from the table (the reason is not stated).
 
 ### 9. Limitations
-- **Zeros for missing values.** Filling with zero conflates "no data" and "low score"; in the current export the filled columns have no missing values, but the rule matters when other exports are used.
+- **Missing values.** Missing values in the numeric parameter scores are not filled with zero (zero would mean a low score); they stay NaN and are skipped when averaging by region. If in another export a region has no values at all for a parameter, the mean becomes NaN and the assertion before standardization will fail.
 - **Outliers** were assessed only visually, without a formal criterion.
 - **K-Means** is sensitive to the choice of k, feature scaling and (in general) initialization; `random_state=42` and a large `n_init` are fixed, but stability under other initial conditions was not checked. The method assumes convex clusters of similar size.
 - **Low silhouette on raw parameters** (0.086 on 22 parameters) means the groups are barely separated in the original space; PCA improves separation (0.356), but the first two components explain only about a third of the variance, so some information is lost.
 - **Aggregation by region** hides differences between complexes within a region; averages for regions with few complexes are less stable.
 - **Correlations** show association, not influence; sub-parameters are correlated with each other, and sub-parameter scores feed into the overall "Оценка ЖК", so high correlations partly reflect the design of the rating itself.
-- **Ranges in notebook 03** are entered manually, are not computed automatically and do not include segment 4.
+- **Ranges in notebook 03** were set manually (expert adjustment) based on the K-Means clusters from notebook 02 and are not computed automatically; segment 4 is absent from the table (the reason is not stated).
 
 ## Key findings
 
@@ -170,7 +171,7 @@ pip install jupyterlab             # for the Jupyter UI (or open the notebooks i
 jupyter lab
 ```
 
-Run the notebooks **in order** (Run All in each): `notebooks/01_eda_and_clustering.ipynb` → `02_market_segmentation.ipynb` → `03_score_ranges_tables.ipynb`. Results (Excel tables and interactive Plotly HTML charts) appear in `results/` (this folder is not committed). Notebook 03 does not read the data: the score ranges there are entered manually from the results of notebook 02.
+Run the notebooks **in order** (Run All in each): `notebooks/01_eda_and_clustering.ipynb` → `02_market_segmentation.ipynb` → `03_score_ranges_tables.ipynb`. Results (Excel tables and interactive Plotly HTML charts) appear in `results/` (this folder is not committed). Notebook 03 does not read the data: the score range boundaries there were set manually (expert adjustment) based on the K-Means clusters from notebook 02.
 
 Tested on Python 3.13 with the library versions from `requirements.txt`. Static charts are saved in the notebooks; interactive Plotly widgets are re-created on run.
 
