@@ -1,6 +1,6 @@
 [🇷🇺 Русский](README.md) | **🇬🇧 English**
 
-# Residential-Complex Rating Analysis (ERZ): New-Build Market Segmentation
+# Residential-Complex Rating Analysis: New-Build Market Segmentation
 
 > **Summary.** Exploratory analysis and market segmentation of a residential-complex rating (3,979 complexes × 373 columns, 221 analysis regions), prepared for a property developer. Pipeline: data cleaning → standardization → PCA → K-Means (elbow + silhouette) → correlation analysis of sub-parameters with the overall complex score, overall and by housing class → segmentation of regions into 5 market types with score ranges per class.
 > Stack: Python, pandas, scikit-learn, matplotlib/seaborn/plotly.
@@ -9,16 +9,16 @@
 
 A property developer commissioned an analysis of the residential real-estate market based on a ready-made export of a residential-complex rating. The client's goals:
 
-1. exploratory data analysis (EDA);
-2. grouping cities (regions) by product level;
-3. finding ways to improve the product, i.e. which complex parameters influence the overall score the most.
+1. Exploratory data analysis (EDA);
+2. Grouping cities (regions) by product level;
+3. Finding ways to improve the product, i.e. which complex parameters influence the overall score the most.
 
 ## Data
 
 - ERZ rating export: **3,979 complexes × 373 columns**; **221 regions** are used for the analysis (647 localities, 82 Russian regions).
 - Target variable — **"Оценка ЖК" (complex score)**: mean 27.3, median 25.35, standard deviation 11.4, min 2.4, max 88.4.
 - Housing classes: comfort — 2,382 complexes, economy — 887, business — 530, elite — 180.
-- The dataset is included: [`data/raw/erz_rating.xlsx`](data/raw/erz_rating.xlsx) (≈ 5.9 MB). Source: the public residential-complex rating [ERZ.RF](https://erzrf.ru/) (ЕРЗ.РФ, Единый ресурс застройщиков); the export was compiled for the project from the public rating. Author metadata and local paths have been removed from the file. Schema description: [`data/README.md`](data/README.md) (in Russian).
+- The dataset is included: [`data/raw/erz_rating.xlsx`](data/raw/erz_rating.xlsx) (≈ 5.9 MB). Source: the public residential-complex rating [ERZ.RF](https://erzrf.ru/) (ЕРЗ.РФ, Единый ресурс застройщиков). Schema description: [`data/README.md`](data/README.md) (in Russian).
 - Column names, class names and notebook text are in Russian, as in the source data.
 
 ## Stack
@@ -41,7 +41,7 @@ Python 3.13 · pandas · NumPy · scikit-learn · SciPy · matplotlib · seaborn
 │   ├── 02_market_segmentation.ipynb    # 5 market types and score ranges by class
 │   └── 03_score_ranges_tables.ipynb    # final score-range tables
 ├── images/                  # charts used in the README
-└── results/                 # Excel/HTML outputs of a run (not committed)
+└── results/                 # Excel outputs
 ```
 
 ## Methodology
@@ -50,7 +50,7 @@ The description below follows what the notebooks actually do: method parameters 
 
 ### 1. Data preparation (notebooks 01 and 02)
 - **Initial inspection.** The export (3,979 × 373) is loaded; the first rows, column types and missing-value counts are displayed.
-- **Missing values.** The text marker `#NA` is replaced with a missing value. In notebook 01, missing values in "Размер города" (city size) are filled with "малые до 250" (most cities with missing values fit this category), while missing values in the numeric parameter scores ("Клиентский сервис", "Инженерные системы", "Параметры застройки", "Инфраструктура для автомобилистов", "Потребительские особенности дома и квартир", "Лифты") are not filled: they stay NaN, and the mean skips them when aggregating by region. Zero would mean a low score rather than missing data. The fill of "Размер города" is kept: it is a text column and is not used in clustering (the numeric "Размер города, числ." is used there). In the current export these columns have no missing values, so results are unchanged; before standardization and PCA an assertion checks that the aggregated data contains no missing values. The remaining missing values are only in columns not used for clustering ("Улица" — 428, "Жилая площадь, м2" — 8, "Количество квартир, шт." and the two construction dates — 2,617 each).
+- **Missing values.** The text marker `#NA` is replaced with a missing value. In notebook 01, missing values in "Размер города" (city size) are filled with "малые до 250" (most cities with missing values fit this category), while missing values in the numeric parameter scores ("Клиентский сервис", "Инженерные системы", "Параметры застройки", "Инфраструктура для автомобилистов", "Потребительские особенности дома и квартир", "Лифты") are not filled: they stay NaN, and the mean skips them when aggregating by region. Zero would mean a low score rather than missing data. The fill of "Размер города" is kept: it is a text column and is not used in clustering (the numeric "Размер города, числ." is used there).
 - **Duplicates.** Full duplicate rows and duplicates by "ID ЖК" are checked; none are found.
 - **Outliers.** Outliers are assessed visually from the histogram of "Оценка ЖК" (with a density estimate). The distribution is close to normal with a right tail; values above 70 are rare but, since complexes belong to different classes, they are not treated as outliers and no rows are removed. No formal criterion (IQR, z-score) was applied. In notebook 02 one complex from the "Боброво" region (row 3076) is additionally removed.
 - **Encoding.** Categorical features are not encoded separately: the analysis uses the numeric parameter scores and their numeric counterparts ("Размер города, числ.", "Масштаб проекта, числ."). Text sub-parameter columns are used only for labels.
@@ -81,16 +81,16 @@ Before PCA and K-Means, features are standardized with `StandardScaler` (mean su
 ### 6. Silhouette score as the quality metric
 The silhouette of an object shows how much closer it is to its own cluster than to the nearest neighboring cluster; it ranges from −1 to 1, and values closer to 1 mean better separated clusters. The mean over all objects is used to compare variants:
 
-| Set-up (notebook 01 unless stated otherwise) | Silhouette |
-|---|---:|
-| By product level (mean "Оценка ЖК") | 0.535 |
-| 22 parameters without PCA | 0.086 |
-| PCA (2 components) + K-Means | 0.356 |
-| PC1/PC2 quadrants | 0.220 |
-| By housing class | 0.524 |
-| PCA + K-Means, economy / comfort / business class | 0.277 / 0.317 / 0.333 |
-| MDS + K-Means, economy class | 0.298 |
-| Market segmentation, 5 segments (notebook 02) | 0.340 |
+| Clustering method | Silhouette | Comment |
+|---|---:|---|
+| By product level (mean "Оценка ЖК") | 0.535 | Good separation |
+| 22 parameters without PCA | 0.086 | Clusters almost not separated |
+| PCA (2 components) + K-Means | 0.356 | Noticeably better than without PCA |
+| PC1/PC2 quadrants | 0.220 | Weak separation |
+| By housing class | 0.524 | Good separation |
+| PCA + K-Means, economy / comfort / business class | 0.277 / 0.317 / 0.333 | Moderate quality |
+| MDS + K-Means, economy class | 0.298 | Comparable to PCA |
+| Market segmentation, 5 segments (notebook 02) | 0.340 | Maximum among k=3…6 |
 
 In notebook 02 the silhouette for k from 3 to 6 is 0.309 / 0.329 / **0.340** / 0.331 — the maximum is at 5 clusters.
 
@@ -105,7 +105,7 @@ In notebook 02 the silhouette for k from 3 to 6 is 0.309 / 0.329 / **0.340** / 0
 ### 8. Market segmentation and score ranges (notebooks 02 and 03)
 - Regions are split into **5 market segments** by K-Means on PC1 and PC2 (18 parameters).
 - Each complex is assigned the segment of its region. Within each "segment × class" pair (economy, comfort, business classes) "Оценка ЖК" is standardized and complexes are split by K-Means into product-level ranges; the number of ranges (1 to 5) is set in the code separately for each pair, and labels are renamed in ascending order of cluster centers.
-- **Notebook 03** produces the final table: the range boundaries (minimum and maximum "Оценка ЖК" for the levels "Низкий" … "Высокий") were set there manually (expert adjustment) based on the K-Means clusters from notebook 02. The table contains segments 0–3 and the economy, comfort and business classes; segment 4 is absent from the table (the reason is not stated).
+- **Notebook 03** produces the final table: the range boundaries (minimum and maximum "Оценка ЖК" for the levels "Низкий" … "Высокий") were set there manually (expert adjustment) based on the K-Means clusters from notebook 02. The table contains segments 0–3 and the economy, comfort and business classes.
 
 ### 9. Limitations
 - **Missing values.** Missing values in the numeric parameter scores are not filled with zero (zero would mean a low score); they stay NaN and are skipped when averaging by region. If in another export a region has no values at all for a parameter, the mean becomes NaN and the assertion before standardization will fail.
@@ -114,7 +114,7 @@ In notebook 02 the silhouette for k from 3 to 6 is 0.309 / 0.329 / **0.340** / 0
 - **Low silhouette on raw parameters** (0.086 on 22 parameters) means the groups are barely separated in the original space; PCA improves separation (0.356), but the first two components explain only about a third of the variance, so some information is lost.
 - **Aggregation by region** hides differences between complexes within a region; averages for regions with few complexes are less stable.
 - **Correlations** show association, not influence; sub-parameters are correlated with each other, and sub-parameter scores feed into the overall "Оценка ЖК", so high correlations partly reflect the design of the rating itself.
-- **Ranges in notebook 03** were set manually (expert adjustment) based on the K-Means clusters from notebook 02 and are not computed automatically; segment 4 is absent from the table (the reason is not stated).
+- **Ranges in notebook 03** were set manually (expert adjustment) based on the K-Means clusters from notebook 02 and are not computed automatically.
 
 ## Key findings
 
@@ -127,8 +127,9 @@ The complex score is close to normally distributed with a long right tail: mean 
 
 ### Principal components and region clustering
 
-- PC1 ("quality of residential infrastructure") is strongly correlated with the complex score: **0.797**; PC2 — **−0.282**.
-- Silhouette scores by set-up: clustering by product level — **0.535**; 22 parameters without PCA — **0.086**; PCA (2 components) + K-Means — **0.356**; PC1/PC2 quadrants — **0.220**; by housing class — **0.524**. Takeaway: reducing the data to two principal components separates clusters much better than clustering on the raw parameters.
+- PC1 ("quality of residential infrastructure") is strongly correlated with the complex score: **0.797**; PC2 ("project scale vs surrounding environment") — **−0.282**.
+- Silhouette scores: by product level — **0.535**; 22 parameters without PCA — **0.086**; PCA (2 components) + K-Means — **0.356**.  
+  **Takeaway:** reducing the data to two principal components separates clusters much better than clustering on the raw 22 parameters (0.086 → 0.356).
 
 ![PCA loadings](images/pca_loadings.png)
 *Fig. 2. Parameter loadings on PC1 and PC2.*
@@ -158,28 +159,15 @@ Note: chart titles and axis labels inside the images are in Russian, as in the n
 ## How to reproduce
 
 ```bash
-git clone <repository-URL>
-cd <repository-folder>
+git clone https://github.com/mstarasov/residential-complexes-analysis.git
+cd residential-complexes-analysis
 
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pip install jupyterlab             # for the Jupyter UI (or open the notebooks in VS Code)
-
-# the data is already in data/raw/erz_rating.xlsx
-# to use another file: export REALTY_DATA_FILE=/path/to/file.xlsx
-jupyter lab
+pip install jupyterlab             # optional, if you want the Jupyter interface
 ```
 
-Run the notebooks **in order** (Run All in each): `notebooks/01_eda_and_clustering.ipynb` → `02_market_segmentation.ipynb` → `03_score_ranges_tables.ipynb`. Results (Excel tables and interactive Plotly HTML charts) appear in `results/` (this folder is not committed). Notebook 03 does not read the data: the score range boundaries there were set manually (expert adjustment) based on the K-Means clusters from notebook 02.
+Run the notebooks **in order** (Run All in each): `notebooks/01_eda_and_clustering.ipynb` → `02_market_segmentation.ipynb` → `03_score_ranges_tables.ipynb`. Results will be saved as Excel tables and interactive Plotly HTML charts. Note: in notebook 03 the score-range boundaries are set manually (expert adjustment) based on the clusters from notebook 02.
 
 Tested on Python 3.13 with the library versions from `requirements.txt`. Static charts are saved in the notebooks; interactive Plotly widgets are re-created on run.
-
-## Author
-
-**Maxim Tarasov** — data analyst.
-
-Contacts:
-- GitHub: [mstarasov](https://github.com/mstarasov)
-- Telegram: [@mstarasov](https://t.me/mstarasov)
-- E-mail: [tarmaxserg@gmail.com](mailto:tarmaxserg@gmail.com)
