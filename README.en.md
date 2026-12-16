@@ -179,4 +179,7 @@ Tested on Python 3.13 with the library versions from `requirements.txt`. Static 
 
 **Maxim Tarasov** — data analyst.
 
-Contacts: _add your GitHub / Telegram / e-mail link_
+Contacts:
+- GitHub: [mstarasov](https://github.com/mstarasov)
+- Telegram: [@mstarasov](https://t.me/mstarasov)
+- E-mail: [tarmaxserg@gmail.com](mailto:tarmaxserg@gmail.com)

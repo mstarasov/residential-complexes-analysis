@@ -173,4 +173,7 @@ jupyter lab
 
 **Максим Тарасов** — аналитик данных.
 
-Контакты: _добавьте ссылку на GitHub / Telegram / e-mail_
+Контакты:
+- GitHub: [mstarasov](https://github.com/mstarasov)
+- Telegram: [@mstarasov](https://t.me/mstarasov)
+- E-mail: [tarmaxserg@gmail.com](mailto:tarmaxserg@gmail.com)
