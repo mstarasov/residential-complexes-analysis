@@ -25,3 +25,4 @@ desktop.ini
 # Results of notebook runs (reproducible; not committed)
 results/*
 !results/.gitkeep
+!results/*.html
