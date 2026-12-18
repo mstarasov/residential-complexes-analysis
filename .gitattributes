@@ -1,2 +1,2 @@
 *.html linguist-detectable=false
-*.ipynb linguist-language=Jupyter Notebook
+*.ipynb linguist-language=Python
